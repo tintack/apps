@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Apps</title>
+  <style>
+    :root { --bg: #fafafa; --fg: #1a1a1a; --muted: #666; --card: #fff; --border: #ddd; --accent: #ff6600; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #121212; --fg: #eee; --muted: #aaa; --card: #1e1e1e; --border: #333; --accent: #ff8533; }
+    }
+    body { margin: 0; font-family: system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+    main { max-width: 640px; margin: 0 auto; padding: 2rem 1rem; }
+    ul { list-style: none; padding: 0; }
+    li a { display: flex; gap: 1rem; align-items: center; padding: 1rem; margin-bottom: .75rem;
+      background: var(--card); border: 1px solid var(--border); border-radius: 12px; color: inherit; text-decoration: none; }
+    li a:hover { border-color: var(--accent); }
+    img { width: 48px; height: 48px; border-radius: 10px; }
+    small { color: var(--muted); display: block; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Apps</h1>
+    <ul>
+      <li><a href="hnhn/"><img src="hnhn/icon-192.png" alt=""><span><strong>hnhn</strong><small>Hacker News reader with AI summaries</small></span></a></li>
+    </ul>
+  </main>
+</body>
+</html>
