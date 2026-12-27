@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>aho</title>
+  <meta name="description" content="AIHOT reader — selected AI news">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#00b5c5" id="meta-theme">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    /* ── Base / HN theme (default), cyan accent ── */
+    body {
+      font-family: Verdana, Geneva, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+      background: #f6f6ef;
+      color: #828282;
+      font-size: 10pt;
+    }
+
+    header {
+      background: #00b5c5;
+      padding: calc(4px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left));
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .header-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 4px;
+    }
+    header h1 { font-size: 14px; color: #000; font-weight: 700; }
+    .header-sub { font-size: 10px; color: #000; opacity: 0.6; }
+    .header-right {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .refresh-btn, .theme-btn, .lang-btn {
+      background: none;
+      border: none;
+      color: #000;
+      font-size: 12px;
+      font-family: Verdana, Geneva, sans-serif;
+      cursor: pointer;
+      opacity: 0.6;
+      padding: 2px 6px;
+      min-height: 28px;
+    }
+    .refresh-btn:hover, .theme-btn:hover, .lang-btn:hover { opacity: 1; }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 2px 0;
+      padding-bottom: 4px;
+    }
+    .filter-scroll {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      flex: 1;
+      min-width: 0;
+    }
+    .filter-group {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      padding-right: 8px;
+      margin-right: 8px;
+      border-right: 1px solid rgba(0, 0, 0, 0.18);
+    }
+    .filter-group:last-of-type { border-right: 0; margin-right: 0; padding-right: 0; }
+    .filters button {
+      background: none;
+      border: none;
+      font: 10px/1.2 Verdana, Geneva, "PingFang SC", "Hiragino Sans GB", sans-serif;
+      color: #000;
+      opacity: 0.5;
+      cursor: pointer;
+      padding: 6px 7px;
+      min-height: 32px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .filters button.on { opacity: 1; font-weight: 700; }
+    .filters button:hover { opacity: 1; }
+    .filters button:focus-visible { outline: 2px solid #000; outline-offset: 1px; }
+    #search-form { display: flex; align-items: center; margin-left: auto; flex-shrink: 0; }
+    #q {
+      font: 10px Verdana, Geneva, sans-serif;
+      border: 1px solid rgba(0, 0, 0, 0.22);
+      background: rgba(255, 255, 255, 0.4);
+      color: #000;
+      padding: 4px 8px;
+      width: 132px;
+      min-height: 28px;
+      border-radius: 0;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    #q::placeholder { color: #000; opacity: 0.45; }
+    #q:focus { outline: 2px solid #000; outline-offset: 1px; background: #fff; }
+
+    #pull-indicator {
+      text-align: center;
+      font-size: 8pt;
+      color: #828282;
+      overflow: hidden;
+      height: 0;
+      transition: height 0.2s;
+    }
+
+    main { max-width: 85%; margin: 0 auto; }
+    /* Keep content clear of the notch (landscape) and home indicator; the
+       header pads itself so its color still reaches the screen edges. */
+    main { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+
+    #status { padding: 5px 10px; color: #828282; font-size: 10pt; }
+    #status:empty { display: none; }
+    #status a { color: #00b5c5; }
+
+    .item { padding: 6px 10px 6px 10px; border-bottom: 1px solid #e8e8e0; }
+
+    .item-title-row { display: flex; align-items: baseline; gap: 6px; }
+    .item-rank {
+      color: #828282;
+      font-size: 11pt;
+      min-width: 32px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+    .item-title a { font-size: 12pt; color: #000; text-decoration: none; }
+    .item-title a:visited { color: #828282; }
+    .item-title a:hover { text-decoration: underline; }
+    .item-domain { font-size: 9pt; color: #828282; margin-left: 4px; }
+    .item-star { color: #00b5c5; font-size: 9pt; margin-right: 2px; }
+
+    .item-orig {
+      font-size: 9pt;
+      color: #666;
+      padding-top: 3px;
+      padding-bottom: 2px;
+    }
+
+    .item-quip {
+      font-size: 9.5pt;
+      color: #0b6e78;
+      line-height: 1.6;
+      margin: 6px 0 4px;
+      padding-left: 1.3em;
+      text-indent: -1.3em;
+    }
+    .item-quip::before, .item-quip::after {
+      color: #00b5c5;
+      font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    }
+    .item-quip::before { content: "「"; display: inline-block; width: 1.3em; text-indent: 0; }
+    .item-quip::after { content: "」"; }
+
+    .item-summary {
+      font-size: 9pt;
+      color: #666;
+      padding: 6px 10px;
+      margin: 3px 0;
+      background: #f0ead6;
+      border-left: 2px solid #00b5c5;
+      line-height: 1.6;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .item-summary.clamped {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .open .item-summary.clamped {
+      display: block;
+      -webkit-line-clamp: unset;
+      overflow: visible;
+    }
+    .item-summary.tappable, .item-extra { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .item-extra { display: none; }
+    .open .item-extra { display: block; }
+
+    @keyframes story-flash { from { background-color: rgba(0, 181, 197, 0.14); } to { background-color: transparent; } }
+    .flash { animation: story-flash 1.2s ease-out; }
+
+    /* Left column: rank, then score / age as small lines. Content starts
+       at the original indent. */
+    .item-g { display: flex; gap: 6px; }
+    .gutter {
+      width: 34px; flex-shrink: 0; display: flex; flex-direction: column; align-items: flex-start;
+      font: 7.5pt/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      color: #828282; white-space: nowrap;
+    }
+    .gutter .item-rank { min-width: 0; margin-bottom: 1px; font-family: Verdana, Geneva, sans-serif; align-self: flex-end; }
+    body.dark .gutter .item-rank { font-family: inherit; }
+    .g-pts { color: #00b5c5; font-weight: 700; }
+    .g-meta { display: flex; flex-direction: column; align-items: flex-start; color: inherit; text-decoration: none; padding-bottom: 4px; }
+    @media (hover: hover) { .g-meta:hover .g-age, .g-meta:hover .g-cat { color: #000; } body.dark .g-meta:hover .g-age, body.dark .g-meta:hover .g-cat { color: #ddd; } }
+    .item-body { flex: 1; min-width: 0; }
+    .g-meta { display: none; }
+    .item-title { flex: 1; min-width: 0; }
+    .t-meta { flex-shrink: 0; margin-left: auto; padding-left: 12px; white-space: nowrap; font-size: 9pt; color: #828282; text-decoration: none; }
+    .t-meta .hl { color: #00b5c5; font-weight: 700; }
+    @media (hover: hover) { .t-meta:hover { text-decoration: underline; } }
+    body.dark .t-meta { color: #666; }
+    body.dark .gutter { color: #666; }
+    @media (max-width: 600px) {
+      .item-g { gap: 4px; }
+      .g-meta { display: flex; }
+      .t-meta { display: none; }
+      .gutter { width: 34px; }
+      .g-meta { padding-bottom: 8px; } /* a bit more tap area */
+    }
+
+    #more-btn {
+      display: none;
+      background: none;
+      border: none;
+      color: #00b5c5;
+      font: 10pt Verdana, Geneva, "PingFang SC", sans-serif;
+      cursor: pointer;
+      padding: 12px 10px calc(12px + env(safe-area-inset-bottom));
+      width: 100%;
+      text-align: left;
+    }
+    #more-btn.show { display: block; }
+    #more-btn:hover { text-decoration: underline; }
+    #more-btn:disabled { opacity: 0.5; cursor: default; text-decoration: none; }
+
+    /* ── Mobile ── */
+    @media (max-width: 600px) {
+      body { font-size: 11pt; }
+      main { max-width: 100%; }
+      header { padding: calc(6px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 0 calc(10px + env(safe-area-inset-left)); }
+      header h1 { font-size: 15px; }
+      .filters { flex-wrap: nowrap; padding-bottom: 6px; }
+      .filter-scroll {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+      }
+      .filter-scroll::-webkit-scrollbar { display: none; }
+      .filter-group { flex-wrap: nowrap; flex-shrink: 0; }
+      .filters button { min-height: 36px; padding: 8px 8px; font-size: 11px; }
+      #search-form { margin: 0 0 4px 6px; }
+      #q { width: 6.5em; min-height: 36px; font-size: 16px; } /* 16px avoids iOS zoom */
+      .item { padding: 8px 8px 0 8px; }
+      .item-rank { min-width: 24px; font-size: 11pt; }
+      .item-title a { font-size: 12pt; line-height: 1.4; }
+      .item-domain { font-size: 9pt; }
+      .item-orig { font-size: 10pt; }
+      .item-summary { font-size: 10pt; padding: 6px 10px; line-height: 1.6; }
+      .item-quip { font-size: 10.5pt; }
+      #more-btn { font-size: 11pt; min-height: 44px; }
+    }
+
+    /* ── Dark / newshacker theme ── */
+    body.dark {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif;
+      background: #0a0a0a;
+      color: #999;
+    }
+    body.dark header {
+      background: #141414;
+      border-bottom: 1px solid #222;
+    }
+    body.dark header h1 { color: #00b5c5; }
+    body.dark .header-sub { color: #666; }
+    body.dark .refresh-btn,
+    body.dark .theme-btn,
+    body.dark .lang-btn { color: #888; }
+    body.dark .filters button { color: #aaa; opacity: 0.55; }
+    body.dark .filters button.on { color: #00b5c5; opacity: 1; }
+    body.dark .filter-group { border-right-color: #333; }
+    body.dark #q {
+      border-color: #333;
+      background: #1a1a1a;
+      color: #ddd;
+    }
+    body.dark #q::placeholder { color: #666; opacity: 1; }
+    body.dark #q:focus { outline-color: #00b5c5; }
+
+    body.dark #pull-indicator { color: #666; }
+    body.dark #status { color: #666; }
+
+    body.dark .item { border-bottom-color: #1a1a1a; }
+    body.dark .item-rank { color: #555; }
+    body.dark .item-title a { color: #ddd; }
+    body.dark .item-title a:visited { color: #888; }
+    body.dark .item-domain { color: #555; }
+    body.dark .item-orig { color: #999; }
+    body.dark .item-quip { color: #7ecad3; }
+
+    body.dark .item-summary {
+      background: #141414;
+      border-left-color: #00b5c560;
+      color: #999;
+    }
+    body.dark #more-btn { color: #00b5c5; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-row">
+      <h1>aho</h1>
+      <span class="header-sub" id="header-sub">+ AI 新闻</span>
+      <span class="header-right">
+        <button class="lang-btn" id="lang-btn" title="Language">中</button>
+        <button class="theme-btn" id="theme-btn" title="Switch theme">◑ theme</button>
+        <button class="refresh-btn" id="refresh-btn" title="刷新">↻ 刷新</button>
+      </span>
+    </div>
+    <nav class="filters" aria-label="Filters">
+      <div class="filter-scroll">
+        <div class="filter-group" role="radiogroup" aria-label="Mode">
+          <button type="button" data-k="mode" data-v="selected" class="on" aria-pressed="true">精选</button>
+          <button type="button" data-k="mode" data-v="all" aria-pressed="false">全部</button>
+        </div>
+        <div class="filter-group" role="radiogroup" aria-label="Window">
+          <button type="button" data-k="window" data-v="24h" aria-pressed="false">24h</button>
+          <button type="button" data-k="window" data-v="7d" class="on" aria-pressed="true">7d</button>
+        </div>
+        <div class="filter-group" role="radiogroup" aria-label="Category" id="cat-group">
+          <button type="button" data-k="category" data-v="" class="on" aria-pressed="true">所有</button>
+          <button type="button" data-k="category" data-v="ai-models" aria-pressed="false">模型</button>
+          <button type="button" data-k="category" data-v="ai-products" aria-pressed="false">产品</button>
+          <button type="button" data-k="category" data-v="industry" aria-pressed="false">行业</button>
+          <button type="button" data-k="category" data-v="paper" aria-pressed="false">论文</button>
+          <button type="button" data-k="category" data-v="tip" aria-pressed="false">教程</button>
+          <button type="button" data-k="category" data-v="opinion" aria-pressed="false">观点</button>
+        </div>
+      </div>
+      <form id="search-form" role="search">
+        <input id="q" type="search" enterkeyhint="search" maxlength="200" autocomplete="off" placeholder="搜索" aria-label="搜索">
+      </form>
+    </nav>
+  </header>
+
+  <div id="pull-indicator">↓ release to refresh</div>
+  <main>
+    <div id="stories"></div>
+    <button type="button" id="more-btn">加载更多</button>
+    <div id="status">加载中...</div>
+  </main>
+
+  <script>
+    const API = "https://aihot.news/api/v1/items";
+    const LIMIT = 20;
+    const CATS = ["", "ai-models", "ai-products", "industry", "paper", "tip", "opinion"];
+    const I18N = {
+      zh: {
+        sub: "+ AI 新闻",
+        selected: "精选",
+        all: "全部",
+        catAll: "所有",
+        cats: {
+          "ai-models": "模型",
+          "ai-products": "产品",
+          industry: "行业",
+          paper: "论文",
+          tip: "教程",
+          opinion: "观点",
+        },
+        catShort: {
+          "ai-models": "模型",
+          "ai-products": "产品",
+          industry: "行业",
+          paper: "论文",
+          tip: "教程",
+          opinion: "观点",
+        },
+        search: "搜索",
+        loading: "加载中...",
+        loadMore: "加载更多",
+        empty: "没有条目。",
+        failed: "加载失败。",
+        retry: "重试",
+        refresh: "刷新",
+        more: "更多",
+        why: "推荐理由",
+      },
+      en: {
+        sub: "+ AI news",
+        selected: "selected",
+        all: "all",
+        catAll: "any",
+        cats: {
+          "ai-models": "models",
+          "ai-products": "products",
+          industry: "industry",
+          paper: "paper",
+          tip: "tips",
+          opinion: "opinion",
+        },
+        catShort: {
+          "ai-models": "mdl",
+          "ai-products": "prd",
+          industry: "ind",
+          paper: "pap",
+          tip: "tip",
+          opinion: "op",
+        },
+        search: "search",
+        loading: "Loading...",
+        loadMore: "Load more",
+        empty: "No items.",
+        failed: "Failed to load items.",
+        retry: "retry",
+        refresh: "refresh",
+        more: "more",
+        why: "why selected",
+      },
+    };
+
+    let query = { mode: "selected", window: "7d", category: "", q: "" };
+    let lang = "zh";
+    let cursor = null;
+    let hasMore = false;
+    let loading = false;
+    let gen = 0;
+    let rank = 0;
+
+    function t() { return I18N[lang] || I18N.zh; }
+
+    // ── Theme ──
+    const THEME_KEY = "aho-theme";
+    const LANG_KEY = "aho-lang";
+    const FILTER_KEY = "aho-filters";
+
+    function systemTheme() {
+      return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    }
+
+    function resolveTheme(pref) {
+      return pref === "system" ? systemTheme() : pref;
+    }
+
+    function applyTheme(pref) {
+      const theme = resolveTheme(pref);
+      document.body.classList.toggle("dark", theme === "dark");
+      document.getElementById("meta-theme").content = theme === "dark" ? "#141414" : "#00b5c5";
+      document.getElementById("theme-btn").textContent =
+        pref === "system" ? "◑ system" : pref === "light" ? "◑ light" : "◑ dark";
+      document.getElementById("theme-btn").title =
+        pref === "system"
+          ? `Theme: system (${theme}) — click for light`
+          : pref === "light"
+            ? "Theme: light — click for dark"
+            : "Theme: dark — click for system";
+      themePref = pref;
+      try { localStorage.setItem(THEME_KEY, pref); } catch (_) {}
+    }
+
+    let themePref = null;
+    try { themePref = localStorage.getItem(THEME_KEY); } catch (_) {}
+    if (themePref !== "light" && themePref !== "dark" && themePref !== "system") {
+      themePref = "system";
+    }
+    applyTheme(themePref);
+
+    document.getElementById("theme-btn").addEventListener("click", () => {
+      const next = themePref === "system" ? "light" : themePref === "light" ? "dark" : "system";
+      applyTheme(next);
+    });
+
+    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+      if (themePref === "system") applyTheme("system");
+    });
+
+    // ── Lang + filters ──
+    try {
+      const savedLang = localStorage.getItem(LANG_KEY);
+      if (savedLang === "en" || savedLang === "zh") lang = savedLang;
+    } catch (_) {}
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(FILTER_KEY) || "null");
+      if (saved && (saved.mode === "selected" || saved.mode === "all")) query.mode = saved.mode;
+      if (saved && (saved.window === "24h" || saved.window === "7d")) query.window = saved.window;
+      if (saved && CATS.includes(saved.category || "")) query.category = saved.category || "";
+    } catch (_) {}
+
+    function saveFilters() {
+      try { localStorage.setItem(FILTER_KEY, JSON.stringify({ mode: query.mode, window: query.window, category: query.category })); } catch (_) {}
+    }
+
+    function applyChrome() {
+      const i = t();
+      document.documentElement.lang = lang === "en" ? "en" : "zh-CN";
+      document.getElementById("header-sub").textContent = i.sub;
+      document.getElementById("lang-btn").textContent = lang === "zh" ? "中" : "EN";
+      document.getElementById("lang-btn").title =
+        lang === "zh" ? "语言：中文 — 点击切换 English" : "Language: English — click for 中文";
+      document.getElementById("refresh-btn").textContent = "↻ " + i.refresh;
+      document.getElementById("refresh-btn").title = i.refresh;
+      document.getElementById("q").placeholder = i.search;
+      document.getElementById("q").setAttribute("aria-label", i.search);
+      document.getElementById("more-btn").textContent = i.loadMore;
+      document.querySelectorAll("[data-k=mode]").forEach((b) => {
+        b.textContent = b.dataset.v === "selected" ? i.selected : i.all;
+      });
+      document.querySelectorAll("[data-k=category]").forEach((b) => {
+        b.textContent = b.dataset.v ? i.cats[b.dataset.v] : i.catAll;
+      });
+      document.querySelectorAll(".filters button").forEach((b) => {
+        const on = query[b.dataset.k] === b.dataset.v;
+        b.classList.toggle("on", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
+    }
+
+    applyChrome();
+
+    document.getElementById("lang-btn").addEventListener("click", () => {
+      lang = lang === "zh" ? "en" : "zh";
+      try { localStorage.setItem(LANG_KEY, lang); } catch (_) {}
+      applyChrome();
+      refresh();
+    });
+
+    document.querySelector(".filters").addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-k]");
+      if (!b) return;
+      const k = b.dataset.k;
+      const v = b.dataset.v;
+      if (query[k] === v) return;
+      query[k] = v;
+      saveFilters();
+      applyChrome();
+      refresh();
+    });
+
+    document.getElementById("search-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const q = document.getElementById("q").value.trim();
+      query.q = q.length >= 2 ? q : "";
+      if (q.length === 1) return; // API requires 2–200 chars
+      refresh();
+    });
+
+    // ── Helpers ──
+    function timeAgo(iso, compact) {
+      if (!iso) return "";
+      const t0 = new Date(iso).getTime();
+      if (Number.isNaN(t0)) return "";
+      const diff = Math.max(0, Math.floor((Date.now() - t0) / 1000));
+      if (lang === "zh") {
+        if (diff < 60) return compact ? `${diff}秒` : `${diff}秒前`;
+        if (diff < 3600) return compact ? `${Math.floor(diff / 60)}分` : `${Math.floor(diff / 60)}分钟前`;
+        if (diff < 86400) return compact ? `${Math.floor(diff / 3600)}时` : `${Math.floor(diff / 3600)}小时前`;
+        return compact ? `${Math.floor(diff / 86400)}天` : `${Math.floor(diff / 86400)}天前`;
+      }
+      if (diff < 60) return compact ? `${diff}s` : `${diff}s ago`;
+      if (diff < 3600) return compact ? `${Math.floor(diff / 60)}m` : `${Math.floor(diff / 60)}m ago`;
+      if (diff < 86400) return compact ? `${Math.floor(diff / 3600)}h` : `${Math.floor(diff / 3600)}h ago`;
+      return compact ? `${Math.floor(diff / 86400)}d` : `${Math.floor(diff / 86400)}d ago`;
+    }
+
+    function esc(s) {
+      if (s == null) return "";
+      return String(s).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+      })[c]);
+    }
+
+    function safeUrl(url, fallback) {
+      try {
+        const u = new URL(url);
+        if (u.protocol === "http:" || u.protocol === "https:") return u.href;
+      } catch {}
+      return fallback || "";
+    }
+
+    function domainFrom(item) {
+      const name = item.source && item.source.name;
+      if (name) return name;
+      try { return new URL(item.links.original).hostname.replace(/^www\./, ""); } catch { return null; }
+    }
+
+    function needsClamp(text) {
+      return !!text && text.length > 160;
+    }
+
+    // ── Render ──
+    function renderItem(item, n) {
+      const i18 = t();
+      const aihot = safeUrl(item.links && item.links.aihot, `https://aihot.news/items/${item.id}`);
+      const original = safeUrl(item.links && item.links.original, aihot);
+      const d = domainFrom(item);
+      const cat = item.category && i18.cats[item.category] ? i18.cats[item.category] : (item.category || "");
+      const catShort = item.category && i18.catShort[item.category] ? i18.catShort[item.category] : cat;
+      const score = item.score == null ? "" : String(item.score);
+      const when = item.publishedAt || item.discoveredAt;
+      const origTitle = item.originalTitle && item.originalTitle !== item.title ? item.originalTitle : "";
+      const summary = item.summary || "";
+      const reason = item.reason || "";
+      const expandable = !!(reason || needsClamp(summary));
+      const showStar = query.mode === "all" && item.selected;
+      const el = document.createElement("div");
+      el.id = `item-${item.id}`;
+      el.innerHTML = `
+        <div class="item item-g">
+          <div class="gutter">
+            <span class="item-rank">${n}.</span>
+            <a class="g-meta" href="${esc(aihot)}" target="_blank" rel="noopener"
+               title="${esc([score && (score + (lang === "zh" ? " 分" : " score")), timeAgo(when), cat].filter(Boolean).join(" · "))}">
+              ${score ? `<span class="g-pts">${esc(score)}</span>` : ""}
+              <span class="g-age">${esc(timeAgo(when, true))}</span>
+              ${catShort ? `<span class="g-cat">${esc(catShort)}</span>` : ""}
+            </a>
+          </div>
+          <div class="item-body">
+            <div class="item-title-row">
+              <span class="item-title">
+                ${showStar ? `<span class="item-star" title="selected">★</span>` : ""}<a href="${esc(original)}" target="_blank" rel="noopener">${esc(item.title)}</a>${d ? `<span class="item-domain"> (${esc(d)})</span>` : ""}
+              </span>
+              <a class="t-meta" href="${esc(aihot)}" target="_blank" rel="noopener">${score ? `<span class="hl">${esc(score)}</span> · ` : ""}${esc(timeAgo(when))}${cat ? ` · ${esc(cat)}` : ""}</a>
+            </div>
+            ${origTitle ? `<div class="item-orig">${esc(origTitle)}</div>` : ""}
+            ${summary ? `<div class="item-summary${expandable ? " tappable" : ""}${needsClamp(summary) ? " clamped" : ""}">${esc(summary)}</div>` : (reason ? `<div class="item-summary tappable">${esc(i18.why)}</div>` : "")}
+            ${reason ? `<div class="item-extra"><div class="item-quip">${esc(reason)}</div></div>` : ""}
+          </div>
+        </div>`;
+      return el;
+    }
+
+    function toggleItem(item) {
+      const extra = item.querySelector(".item-extra");
+      const clamped = item.querySelector(".item-summary.clamped");
+      if (!extra && !clamped) return;
+      const open = !item.classList.contains("open");
+      item.classList.toggle("open", open);
+      if (!open) keepInView(item);
+    }
+
+    function keepInView(item) {
+      const headerBottom = document.querySelector("header").getBoundingClientRect().bottom;
+      const top = item.getBoundingClientRect().top;
+      if (top < headerBottom) window.scrollBy(0, top - headerBottom);
+      item.classList.remove("flash");
+      void item.offsetWidth;
+      item.classList.add("flash");
+      item.addEventListener("animationend", () => item.classList.remove("flash"), { once: true });
+    }
+
+    document.getElementById("stories").addEventListener("click", (e) => {
+      if (e.target.closest("a") || String(window.getSelection())) return;
+      const area = e.target.closest(".item-summary.tappable, .item-extra");
+      if (area) toggleItem(area.closest("[id^=item-]"));
+    });
+
+    // ── Load ──
+    function showError(msg) {
+      document.getElementById("status").innerHTML =
+        `${esc(msg)} <a href="#" id="retry-link">${esc(t().retry)}</a>`;
+    }
+
+    document.getElementById("status").addEventListener("click", (e) => {
+      if (e.target.id !== "retry-link") return;
+      e.preventDefault();
+      if (rank) loadMore(); else refresh();
+    });
+
+    function itemsUrl(nextCursor) {
+      const p = new URLSearchParams();
+      p.set("mode", query.mode);
+      p.set("window", query.window);
+      p.set("by", "timeline");
+      p.set("lang", lang);
+      p.set("limit", String(LIMIT));
+      if (query.category) p.set("category", query.category);
+      if (query.q) p.set("q", query.q);
+      if (nextCursor) p.set("cursor", nextCursor);
+      return `${API}?${p}`;
+    }
+
+    async function loadMore() {
+      if (loading || (rank && !hasMore)) return;
+      const myGen = gen;
+      loading = true;
+      const statusEl = document.getElementById("status");
+      const moreBtn = document.getElementById("more-btn");
+      statusEl.textContent = t().loading;
+      moreBtn.disabled = true;
+
+      let data;
+      try {
+        const r = await fetch(itemsUrl(cursor));
+        if (r.status === 400) {
+          const err = await r.json().catch(() => ({}));
+          throw new Error(err.detail || t().failed);
+        }
+        if (!r.ok) throw new Error(`${t().failed} (${r.status})`);
+        data = await r.json();
+      } catch (err) {
+        if (myGen === gen) {
+          loading = false;
+          moreBtn.disabled = false;
+          showError(err && err.message ? err.message : t().failed);
+        }
+        return;
+      } finally {
+        if (myGen === gen) loading = false;
+      }
+      if (myGen !== gen) return;
+
+      const items = (data && data.items) || [];
+      const page = (data && data.page) || {};
+      const container = document.getElementById("stories");
+      items.forEach((item) => {
+        if (!item || !item.id) return;
+        rank += 1;
+        container.appendChild(renderItem(item, rank));
+      });
+
+      hasMore = !!page.hasMore && !!page.nextCursor;
+      cursor = hasMore ? page.nextCursor : null;
+      moreBtn.disabled = false;
+      moreBtn.classList.toggle("show", hasMore);
+      moreBtn.textContent = t().loadMore;
+
+      if (!rank) {
+        statusEl.textContent = t().empty;
+      } else {
+        statusEl.textContent = "";
+      }
+    }
+
+    window.addEventListener("scroll", () => {
+      if (hasMore && window.innerHeight + window.scrollY >= document.body.offsetHeight - 500) {
+        loadMore();
+      }
+    });
+
+    document.getElementById("more-btn").addEventListener("click", loadMore);
+
+    async function refresh() {
+      const myGen = ++gen;
+      loading = false;
+      rank = 0;
+      cursor = null;
+      hasMore = false;
+      document.getElementById("stories").innerHTML = "";
+      document.getElementById("more-btn").classList.remove("show");
+      document.getElementById("status").textContent = t().loading;
+      const btn = document.getElementById("refresh-btn");
+      btn.textContent = "↻ ...";
+      try {
+        await loadMore();
+      } finally {
+        if (myGen === gen) btn.textContent = "↻ " + t().refresh;
+      }
+    }
+
+    document.getElementById("refresh-btn").addEventListener("click", refresh);
+    refresh();
+
+    // ── Pull-to-refresh ──
+    let touchStartY = 0;
+    let pulling = false;
+    const pullEl = document.getElementById("pull-indicator");
+
+    document.addEventListener("touchstart", (e) => {
+      if (window.scrollY === 0) touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+
+    document.addEventListener("touchmove", (e) => {
+      if (touchStartY === 0) return;
+      const dy = e.touches[0].clientY - touchStartY;
+      if (dy > 0 && window.scrollY === 0) {
+        pulling = true;
+        const h = Math.min(dy * 0.4, 40);
+        pullEl.style.height = h + "px";
+        pullEl.textContent = h >= 35 ? "↓ release to refresh" : "↓ pull to refresh";
+      }
+    }, { passive: true });
+
+    document.addEventListener("touchend", () => {
+      if (pulling && parseInt(pullEl.style.height) >= 35) {
+        pullEl.textContent = "refreshing...";
+        pullEl.style.height = "24px";
+        refresh().then(() => {
+          pullEl.style.height = "0";
+        });
+      } else {
+        pullEl.style.height = "0";
+      }
+      touchStartY = 0;
+      pulling = false;
+    });
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js", { scope: "./" });
+    }
+  </script>
+</body>
+</html>
