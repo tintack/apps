@@ -11,5 +11,6 @@ Each subfolder is a self-contained app with its own:
 | App | URL |
 | --- | --- |
 | [hnhn](hnhn/) | https://tintack.github.io/apps/hnhn/ (history imported from menghanl/hnhn via git subtree) |
+| [aho](aho/) | https://tintack.github.io/apps/aho/ |
 
 To add an app, create a new subfolder following the same rules and link it from `index.html`.
