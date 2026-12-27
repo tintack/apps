@@ -14,6 +14,7 @@
   <link rel="apple-touch-icon" href="icon-192.png">
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { overflow-anchor: none; }
 
     /* ── Base / HN theme (default), cyan accent ── */
     body {
@@ -149,6 +150,7 @@
       color: #666;
       padding-top: 3px;
       padding-bottom: 2px;
+      overflow-wrap: anywhere;
     }
 
     .item-quip {
@@ -158,6 +160,7 @@
       margin: 6px 0 4px;
       padding-left: 1.3em;
       text-indent: -1.3em;
+      overflow-wrap: anywhere;
     }
     .item-quip::before, .item-quip::after {
       color: #00b5c5;
@@ -174,25 +177,8 @@
       background: #f0ead6;
       border-left: 2px solid #00b5c5;
       line-height: 1.6;
-      -webkit-tap-highlight-color: transparent;
+      overflow-wrap: anywhere;
     }
-    .item-summary.clamped {
-      display: -webkit-box;
-      -webkit-line-clamp: 3;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-    }
-    .open .item-summary.clamped {
-      display: block;
-      -webkit-line-clamp: unset;
-      overflow: visible;
-    }
-    .item-summary.tappable, .item-extra { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-    .item-extra { display: none; }
-    .open .item-extra { display: block; }
-
-    @keyframes story-flash { from { background-color: rgba(0, 181, 197, 0.14); } to { background-color: transparent; } }
-    .flash { animation: story-flash 1.2s ease-out; }
 
     /* Left column: rank, then score / age as small lines. Content starts
        at the original indent. */
@@ -207,9 +193,9 @@
     .g-pts { color: #00b5c5; font-weight: 700; }
     .g-meta { display: flex; flex-direction: column; align-items: flex-start; color: inherit; text-decoration: none; padding-bottom: 4px; }
     @media (hover: hover) { .g-meta:hover .g-age, .g-meta:hover .g-cat { color: #000; } body.dark .g-meta:hover .g-age, body.dark .g-meta:hover .g-cat { color: #ddd; } }
-    .item-body { flex: 1; min-width: 0; }
+    .item-body { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .g-meta { display: none; }
-    .item-title { flex: 1; min-width: 0; }
+    .item-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .t-meta { flex-shrink: 0; margin-left: auto; padding-left: 12px; white-space: nowrap; font-size: 9pt; color: #828282; text-decoration: none; }
     .t-meta .hl { color: #00b5c5; font-weight: 700; }
     @media (hover: hover) { .t-meta:hover { text-decoration: underline; } }
@@ -350,9 +336,9 @@
 
   <div id="pull-indicator">↓ release to refresh</div>
   <main>
+    <div id="status" aria-live="polite"></div>
     <div id="stories"></div>
     <button type="button" id="more-btn">加载更多</button>
-    <div id="status">加载中...</div>
   </main>
 
   <script>
@@ -388,8 +374,8 @@
         failed: "加载失败。",
         retry: "重试",
         refresh: "刷新",
-        more: "更多",
-        why: "推荐理由",
+        updating: "更新中…",
+        updateFailed: "更新失败。",
       },
       en: {
         sub: "+ AI news",
@@ -419,8 +405,8 @@
         failed: "Failed to load items.",
         retry: "retry",
         refresh: "refresh",
-        more: "more",
-        why: "why selected",
+        updating: "Updating…",
+        updateFailed: "Update failed.",
       },
     };
 
@@ -431,6 +417,9 @@
     let loading = false;
     let gen = 0;
     let rank = 0;
+    let paintedKey = "";
+    let paintedIds = "";
+    let failWasMore = false;
 
     function t() { return I18N[lang] || I18N.zh; }
 
@@ -438,6 +427,9 @@
     const THEME_KEY = "aho-theme";
     const LANG_KEY = "aho-lang";
     const FILTER_KEY = "aho-filters";
+    const FEED_PREFIX = "aho-feed-v1:";
+    const FEED_INDEX_KEY = "aho-feed-v1-index";
+    const FEED_MAX = 24;
 
     function systemTheme() {
       return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
@@ -589,10 +581,6 @@
       try { return new URL(item.links.original).hostname.replace(/^www\./, ""); } catch { return null; }
     }
 
-    function needsClamp(text) {
-      return !!text && text.length > 160;
-    }
-
     // ── Render ──
     function renderItem(item, n) {
       const i18 = t();
@@ -606,7 +594,6 @@
       const origTitle = item.originalTitle && item.originalTitle !== item.title ? item.originalTitle : "";
       const summary = item.summary || "";
       const reason = item.reason || "";
-      const expandable = !!(reason || needsClamp(summary));
       const showStar = query.mode === "all" && item.selected;
       const el = document.createElement("div");
       el.id = `item-${item.id}`;
@@ -629,48 +616,122 @@
               <a class="t-meta" href="${esc(aihot)}" target="_blank" rel="noopener">${score ? `<span class="hl">${esc(score)}</span> · ` : ""}${esc(timeAgo(when))}${cat ? ` · ${esc(cat)}` : ""}</a>
             </div>
             ${origTitle ? `<div class="item-orig">${esc(origTitle)}</div>` : ""}
-            ${summary ? `<div class="item-summary${expandable ? " tappable" : ""}${needsClamp(summary) ? " clamped" : ""}">${esc(summary)}</div>` : (reason ? `<div class="item-summary tappable">${esc(i18.why)}</div>` : "")}
-            ${reason ? `<div class="item-extra"><div class="item-quip">${esc(reason)}</div></div>` : ""}
+            ${summary ? `<div class="item-summary">${esc(summary)}</div>` : ""}
+            ${reason ? `<div class="item-quip">${esc(reason)}</div>` : ""}
           </div>
         </div>`;
       return el;
     }
 
-    function toggleItem(item) {
-      const extra = item.querySelector(".item-extra");
-      const clamped = item.querySelector(".item-summary.clamped");
-      if (!extra && !clamped) return;
-      const open = !item.classList.contains("open");
-      item.classList.toggle("open", open);
-      if (!open) keepInView(item);
+    // ── Feed cache (stale-while-revalidate, first page per query/tab) ──
+    function cacheKey() {
+      return FEED_PREFIX + [lang, query.mode, query.window, query.category || "", query.q || ""].join("\t");
     }
 
-    function keepInView(item) {
-      const headerBottom = document.querySelector("header").getBoundingClientRect().bottom;
-      const top = item.getBoundingClientRect().top;
-      if (top < headerBottom) window.scrollBy(0, top - headerBottom);
-      item.classList.remove("flash");
-      void item.offsetWidth;
-      item.classList.add("flash");
-      item.addEventListener("animationend", () => item.classList.remove("flash"), { once: true });
+    function readFeedCache(key) {
+      try {
+        const data = JSON.parse(localStorage.getItem(key) || "null");
+        if (!data || !Array.isArray(data.items)) return null;
+        const items = data.items.filter((it) => it && it.id);
+        const page = data.page && typeof data.page === "object" ? data.page : {};
+        return { items, page };
+      } catch {
+        return null;
+      }
     }
 
-    document.getElementById("stories").addEventListener("click", (e) => {
-      if (e.target.closest("a") || String(window.getSelection())) return;
-      const area = e.target.closest(".item-summary.tappable, .item-extra");
-      if (area) toggleItem(area.closest("[id^=item-]"));
-    });
+    function writeFeedCache(key, payload) {
+      const body = JSON.stringify({
+        items: payload.items,
+        page: payload.page || {},
+        savedAt: Date.now(),
+      });
+      const remember = () => {
+        let idx = [];
+        try { idx = JSON.parse(localStorage.getItem(FEED_INDEX_KEY) || "[]"); } catch {}
+        if (!Array.isArray(idx)) idx = [];
+        idx = idx.filter((k) => k !== key);
+        idx.push(key);
+        while (idx.length > FEED_MAX) {
+          const old = idx.shift();
+          try { if (old) localStorage.removeItem(old); } catch {}
+        }
+        localStorage.setItem(FEED_INDEX_KEY, JSON.stringify(idx));
+      };
+      try {
+        localStorage.setItem(key, body);
+        remember();
+      } catch {
+        try {
+          const idx = JSON.parse(localStorage.getItem(FEED_INDEX_KEY) || "[]");
+          if (Array.isArray(idx)) {
+            idx.slice(0, Math.max(0, idx.length - 8)).forEach((k) => {
+              try { localStorage.removeItem(k); } catch {}
+            });
+          }
+          localStorage.setItem(key, body);
+          remember();
+        } catch {}
+      }
+    }
+
+    function itemIds(items) {
+      return (items || []).filter((it) => it && it.id).map((it) => String(it.id)).join("\n");
+    }
+
+    function applyPageMeta(page) {
+      const moreBtn = document.getElementById("more-btn");
+      hasMore = !!(page && page.hasMore && page.nextCursor);
+      cursor = hasMore ? page.nextCursor : null;
+      moreBtn.disabled = false;
+      moreBtn.classList.toggle("show", hasMore);
+      moreBtn.textContent = t().loadMore;
+    }
+
+    function paintItems(items, page, key) {
+      const list = (items || []).filter((it) => it && it.id);
+      const ids = itemIds(list);
+      const container = document.getElementById("stories");
+      applyPageMeta(page);
+      rank = list.length;
+      if (paintedKey === key && paintedIds === ids && container.children.length === list.length) {
+        return;
+      }
+      const frag = document.createDocumentFragment();
+      list.forEach((item, i) => frag.appendChild(renderItem(item, i + 1)));
+      container.replaceChildren(frag);
+      paintedKey = key;
+      paintedIds = ids;
+    }
 
     // ── Load ──
     function showError(msg) {
       document.getElementById("status").innerHTML =
         `${esc(msg)} <a href="#" id="retry-link">${esc(t().retry)}</a>`;
+      revealStatus();
+    }
+
+    // Scroll anchoring can hide the status line under the sticky header when
+    // a cached list paints in (reload). Nudge back only if the status is
+    // covered; leave a deep scroll position alone.
+    function revealStatus() {
+      requestAnimationFrame(() => {
+        const status = document.getElementById("status");
+        const header = document.querySelector("header");
+        if (!status || !header || !status.offsetHeight) return;
+        const s = status.getBoundingClientRect();
+        const h = header.getBoundingClientRect();
+        if (s.top < h.bottom && s.bottom > h.bottom - 4) {
+          window.scrollBy(0, s.top - h.bottom);
+        }
+      });
     }
 
     document.getElementById("status").addEventListener("click", (e) => {
       if (e.target.id !== "retry-link") return;
       e.preventDefault();
-      if (rank) loadMore(); else refresh();
+      if (failWasMore && rank && cursor) loadMore();
+      else refresh();
     });
 
     function itemsUrl(nextCursor) {
@@ -686,8 +747,22 @@
       return `${API}?${p}`;
     }
 
+    async function fetchItems(nextCursor) {
+      const r = await fetch(itemsUrl(nextCursor));
+      if (r.status === 400) {
+        const err = await r.json().catch(() => ({}));
+        throw new Error(err.detail || t().failed);
+      }
+      if (!r.ok) throw new Error(`${t().failed} (${r.status})`);
+      const data = await r.json();
+      return {
+        items: (data && data.items) || [],
+        page: (data && data.page) || {},
+      };
+    }
+
     async function loadMore() {
-      if (loading || (rank && !hasMore)) return;
+      if (loading || !hasMore || !cursor) return;
       const myGen = gen;
       loading = true;
       const statusEl = document.getElementById("status");
@@ -697,17 +772,11 @@
 
       let data;
       try {
-        const r = await fetch(itemsUrl(cursor));
-        if (r.status === 400) {
-          const err = await r.json().catch(() => ({}));
-          throw new Error(err.detail || t().failed);
-        }
-        if (!r.ok) throw new Error(`${t().failed} (${r.status})`);
-        data = await r.json();
+        data = await fetchItems(cursor);
       } catch (err) {
         if (myGen === gen) {
-          loading = false;
           moreBtn.disabled = false;
+          failWasMore = true;
           showError(err && err.message ? err.message : t().failed);
         }
         return;
@@ -716,26 +785,15 @@
       }
       if (myGen !== gen) return;
 
-      const items = (data && data.items) || [];
-      const page = (data && data.page) || {};
+      const items = (data.items || []).filter((it) => it && it.id);
       const container = document.getElementById("stories");
       items.forEach((item) => {
-        if (!item || !item.id) return;
         rank += 1;
         container.appendChild(renderItem(item, rank));
       });
-
-      hasMore = !!page.hasMore && !!page.nextCursor;
-      cursor = hasMore ? page.nextCursor : null;
-      moreBtn.disabled = false;
-      moreBtn.classList.toggle("show", hasMore);
-      moreBtn.textContent = t().loadMore;
-
-      if (!rank) {
-        statusEl.textContent = t().empty;
-      } else {
-        statusEl.textContent = "";
-      }
+      applyPageMeta(data.page);
+      failWasMore = false;
+      statusEl.textContent = rank ? "" : t().empty;
     }
 
     window.addEventListener("scroll", () => {
@@ -746,22 +804,64 @@
 
     document.getElementById("more-btn").addEventListener("click", loadMore);
 
-    async function refresh() {
-      const myGen = ++gen;
-      loading = false;
-      rank = 0;
-      cursor = null;
-      hasMore = false;
-      document.getElementById("stories").innerHTML = "";
-      document.getElementById("more-btn").classList.remove("show");
-      document.getElementById("status").textContent = t().loading;
+    async function revalidate(myGen, key) {
+      const statusEl = document.getElementById("status");
       const btn = document.getElementById("refresh-btn");
-      btn.textContent = "↻ ...";
       try {
-        await loadMore();
+        const data = await fetchItems(null);
+        if (myGen !== gen) return;
+        const items = (data.items || []).filter((it) => it && it.id);
+        const page = data.page || {};
+        writeFeedCache(key, { items, page });
+        const container = document.getElementById("stories");
+        // Keep extra pages if the user already paged while this fetch was in flight.
+        if (paintedKey === key && container.children.length > items.length) {
+          statusEl.textContent = rank ? "" : t().empty;
+          return;
+        }
+        paintItems(items, page, key);
+        statusEl.textContent = rank ? "" : t().empty;
+      } catch (err) {
+        if (myGen !== gen) return;
+        failWasMore = false;
+        if (rank) {
+          statusEl.innerHTML =
+            `${esc(t().updateFailed)} <a href="#" id="retry-link">${esc(t().retry)}</a>`;
+          revealStatus();
+        } else {
+          showError(err && err.message ? err.message : t().failed);
+        }
       } finally {
         if (myGen === gen) btn.textContent = "↻ " + t().refresh;
       }
+    }
+
+    function refresh() {
+      const myGen = ++gen;
+      loading = false;
+      const key = cacheKey();
+      const cached = readFeedCache(key);
+      const statusEl = document.getElementById("status");
+      const moreBtn = document.getElementById("more-btn");
+      const btn = document.getElementById("refresh-btn");
+      btn.textContent = "↻ ...";
+
+      if (cached && cached.items.length) {
+        paintItems(cached.items, cached.page, key);
+        statusEl.textContent = t().updating;
+        revealStatus();
+      } else {
+        paintedKey = "";
+        paintedIds = "";
+        rank = 0;
+        cursor = null;
+        hasMore = false;
+        document.getElementById("stories").replaceChildren();
+        moreBtn.classList.remove("show");
+        statusEl.textContent = t().loading;
+      }
+
+      return revalidate(myGen, key);
     }
 
     document.getElementById("refresh-btn").addEventListener("click", refresh);
