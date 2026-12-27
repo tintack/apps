@@ -62,6 +62,7 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
+      justify-content: flex-end;
       gap: 2px 0;
       padding-bottom: 4px;
     }
@@ -69,18 +70,10 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      flex: 1;
+      justify-content: flex-end;
+      max-width: 100%;
       min-width: 0;
     }
-    .filter-group {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      padding-right: 8px;
-      margin-right: 8px;
-      border-right: 1px solid rgba(0, 0, 0, 0.18);
-    }
-    .filter-group:last-of-type { border-right: 0; margin-right: 0; padding-right: 0; }
     .filters button {
       background: none;
       border: none;
@@ -90,26 +83,12 @@
       cursor: pointer;
       padding: 6px 7px;
       min-height: 32px;
+      flex-shrink: 0;
       -webkit-tap-highlight-color: transparent;
     }
     .filters button.on { opacity: 1; font-weight: 700; }
     .filters button:hover { opacity: 1; }
     .filters button:focus-visible { outline: 2px solid #000; outline-offset: 1px; }
-    #search-form { display: flex; align-items: center; margin-left: auto; flex-shrink: 0; }
-    #q {
-      font: 10px Verdana, Geneva, sans-serif;
-      border: 1px solid rgba(0, 0, 0, 0.22);
-      background: rgba(255, 255, 255, 0.4);
-      color: #000;
-      padding: 4px 8px;
-      width: 132px;
-      min-height: 28px;
-      border-radius: 0;
-      -webkit-appearance: none;
-      appearance: none;
-    }
-    #q::placeholder { color: #000; opacity: 0.45; }
-    #q:focus { outline: 2px solid #000; outline-offset: 1px; background: #fff; }
 
     #pull-indicator {
       text-align: center;
@@ -143,7 +122,6 @@
     .item-title a:visited { color: #828282; }
     .item-title a:hover { text-decoration: underline; }
     .item-domain { font-size: 9pt; color: #828282; margin-left: 4px; }
-    .item-star { color: #00b5c5; font-size: 9pt; margin-right: 2px; }
 
     .item-orig {
       font-size: 9pt;
@@ -238,10 +216,7 @@
         scrollbar-width: none;
       }
       .filter-scroll::-webkit-scrollbar { display: none; }
-      .filter-group { flex-wrap: nowrap; flex-shrink: 0; }
       .filters button { min-height: 36px; padding: 8px 8px; font-size: 11px; }
-      #search-form { margin: 0 0 4px 6px; }
-      #q { width: 6.5em; min-height: 36px; font-size: 16px; } /* 16px avoids iOS zoom */
       .item { padding: 8px 8px 0 8px; }
       .item-rank { min-width: 24px; font-size: 11pt; }
       .item-title a { font-size: 12pt; line-height: 1.4; }
@@ -269,14 +244,6 @@
     body.dark .lang-btn { color: #888; }
     body.dark .filters button { color: #aaa; opacity: 0.55; }
     body.dark .filters button.on { color: #00b5c5; opacity: 1; }
-    body.dark .filter-group { border-right-color: #333; }
-    body.dark #q {
-      border-color: #333;
-      background: #1a1a1a;
-      color: #ddd;
-    }
-    body.dark #q::placeholder { color: #666; opacity: 1; }
-    body.dark #q:focus { outline-color: #00b5c5; }
 
     body.dark #pull-indicator { color: #666; }
     body.dark #status { color: #666; }
@@ -309,28 +276,15 @@
       </span>
     </div>
     <nav class="filters" aria-label="Filters">
-      <div class="filter-scroll">
-        <div class="filter-group" role="radiogroup" aria-label="Mode">
-          <button type="button" data-k="mode" data-v="selected" class="on" aria-pressed="true">精选</button>
-          <button type="button" data-k="mode" data-v="all" aria-pressed="false">全部</button>
-        </div>
-        <div class="filter-group" role="radiogroup" aria-label="Window">
-          <button type="button" data-k="window" data-v="24h" aria-pressed="false">24h</button>
-          <button type="button" data-k="window" data-v="7d" class="on" aria-pressed="true">7d</button>
-        </div>
-        <div class="filter-group" role="radiogroup" aria-label="Category" id="cat-group">
-          <button type="button" data-k="category" data-v="" class="on" aria-pressed="true">所有</button>
-          <button type="button" data-k="category" data-v="ai-models" aria-pressed="false">模型</button>
-          <button type="button" data-k="category" data-v="ai-products" aria-pressed="false">产品</button>
-          <button type="button" data-k="category" data-v="industry" aria-pressed="false">行业</button>
-          <button type="button" data-k="category" data-v="paper" aria-pressed="false">论文</button>
-          <button type="button" data-k="category" data-v="tip" aria-pressed="false">教程</button>
-          <button type="button" data-k="category" data-v="opinion" aria-pressed="false">观点</button>
-        </div>
+      <div class="filter-scroll" role="radiogroup" aria-label="Category" id="cat-group">
+        <button type="button" data-k="category" data-v="" class="on" aria-pressed="true">所有</button>
+        <button type="button" data-k="category" data-v="ai-models" aria-pressed="false">模型</button>
+        <button type="button" data-k="category" data-v="ai-products" aria-pressed="false">产品</button>
+        <button type="button" data-k="category" data-v="industry" aria-pressed="false">行业</button>
+        <button type="button" data-k="category" data-v="paper" aria-pressed="false">论文</button>
+        <button type="button" data-k="category" data-v="tip" aria-pressed="false">教程</button>
+        <button type="button" data-k="category" data-v="opinion" aria-pressed="false">观点</button>
       </div>
-      <form id="search-form" role="search">
-        <input id="q" type="search" enterkeyhint="search" maxlength="200" autocomplete="off" placeholder="搜索" aria-label="搜索">
-      </form>
     </nav>
   </header>
 
@@ -344,12 +298,12 @@
   <script>
     const API = "https://aihot.news/api/v1/items";
     const LIMIT = 20;
+    const MODE = "selected";
+    const WINDOW = "7d";
     const CATS = ["", "ai-models", "ai-products", "industry", "paper", "tip", "opinion"];
     const I18N = {
       zh: {
         sub: "+ AI 新闻",
-        selected: "精选",
-        all: "全部",
         catAll: "所有",
         cats: {
           "ai-models": "模型",
@@ -367,7 +321,6 @@
           tip: "教程",
           opinion: "观点",
         },
-        search: "搜索",
         loading: "加载中...",
         loadMore: "加载更多",
         empty: "没有条目。",
@@ -379,8 +332,6 @@
       },
       en: {
         sub: "+ AI news",
-        selected: "selected",
-        all: "all",
         catAll: "any",
         cats: {
           "ai-models": "models",
@@ -398,7 +349,6 @@
           tip: "tip",
           opinion: "op",
         },
-        search: "search",
         loading: "Loading...",
         loadMore: "Load more",
         empty: "No items.",
@@ -410,7 +360,7 @@
       },
     };
 
-    let query = { mode: "selected", window: "7d", category: "", q: "" };
+    let query = { category: "" };
     let lang = "zh";
     let cursor = null;
     let hasMore = false;
@@ -479,13 +429,11 @@
 
     try {
       const saved = JSON.parse(localStorage.getItem(FILTER_KEY) || "null");
-      if (saved && (saved.mode === "selected" || saved.mode === "all")) query.mode = saved.mode;
-      if (saved && (saved.window === "24h" || saved.window === "7d")) query.window = saved.window;
       if (saved && CATS.includes(saved.category || "")) query.category = saved.category || "";
     } catch (_) {}
 
     function saveFilters() {
-      try { localStorage.setItem(FILTER_KEY, JSON.stringify({ mode: query.mode, window: query.window, category: query.category })); } catch (_) {}
+      try { localStorage.setItem(FILTER_KEY, JSON.stringify({ category: query.category })); } catch (_) {}
     }
 
     function applyChrome() {
@@ -497,12 +445,7 @@
         lang === "zh" ? "语言：中文 — 点击切换 English" : "Language: English — click for 中文";
       document.getElementById("refresh-btn").textContent = "↻ " + i.refresh;
       document.getElementById("refresh-btn").title = i.refresh;
-      document.getElementById("q").placeholder = i.search;
-      document.getElementById("q").setAttribute("aria-label", i.search);
       document.getElementById("more-btn").textContent = i.loadMore;
-      document.querySelectorAll("[data-k=mode]").forEach((b) => {
-        b.textContent = b.dataset.v === "selected" ? i.selected : i.all;
-      });
       document.querySelectorAll("[data-k=category]").forEach((b) => {
         b.textContent = b.dataset.v ? i.cats[b.dataset.v] : i.catAll;
       });
@@ -523,22 +466,13 @@
     });
 
     document.querySelector(".filters").addEventListener("click", (e) => {
-      const b = e.target.closest("button[data-k]");
+      const b = e.target.closest("button[data-k=category]");
       if (!b) return;
-      const k = b.dataset.k;
       const v = b.dataset.v;
-      if (query[k] === v) return;
-      query[k] = v;
+      if (query.category === v) return;
+      query.category = v;
       saveFilters();
       applyChrome();
-      refresh();
-    });
-
-    document.getElementById("search-form").addEventListener("submit", (e) => {
-      e.preventDefault();
-      const q = document.getElementById("q").value.trim();
-      query.q = q.length >= 2 ? q : "";
-      if (q.length === 1) return; // API requires 2–200 chars
       refresh();
     });
 
@@ -594,7 +528,6 @@
       const origTitle = item.originalTitle && item.originalTitle !== item.title ? item.originalTitle : "";
       const summary = item.summary || "";
       const reason = item.reason || "";
-      const showStar = query.mode === "all" && item.selected;
       const el = document.createElement("div");
       el.id = `item-${item.id}`;
       el.innerHTML = `
@@ -611,7 +544,7 @@
           <div class="item-body">
             <div class="item-title-row">
               <span class="item-title">
-                ${showStar ? `<span class="item-star" title="selected">★</span>` : ""}<a href="${esc(original)}" target="_blank" rel="noopener">${esc(item.title)}</a>${d ? `<span class="item-domain"> (${esc(d)})</span>` : ""}
+                <a href="${esc(original)}" target="_blank" rel="noopener">${esc(item.title)}</a>${d ? `<span class="item-domain"> (${esc(d)})</span>` : ""}
               </span>
               <a class="t-meta" href="${esc(aihot)}" target="_blank" rel="noopener">${score ? `<span class="hl">${esc(score)}</span> · ` : ""}${esc(timeAgo(when))}${cat ? ` · ${esc(cat)}` : ""}</a>
             </div>
@@ -625,7 +558,7 @@
 
     // ── Feed cache (stale-while-revalidate, first page per query/tab) ──
     function cacheKey() {
-      return FEED_PREFIX + [lang, query.mode, query.window, query.category || "", query.q || ""].join("\t");
+      return FEED_PREFIX + [lang, MODE, WINDOW, query.category || "", ""].join("\t");
     }
 
     function readFeedCache(key) {
@@ -736,13 +669,12 @@
 
     function itemsUrl(nextCursor) {
       const p = new URLSearchParams();
-      p.set("mode", query.mode);
-      p.set("window", query.window);
+      p.set("mode", MODE);
+      p.set("window", WINDOW);
       p.set("by", "timeline");
       p.set("lang", lang);
       p.set("limit", String(LIMIT));
       if (query.category) p.set("category", query.category);
-      if (query.q) p.set("q", query.q);
       if (nextCursor) p.set("cursor", nextCursor);
       return `${API}?${p}`;
     }
