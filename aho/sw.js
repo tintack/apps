@@ -1,4 +1,4 @@
-const CACHE = "aho-v5";
+const CACHE = "aho-v6";
 const API_CACHE = "aho-api-v1";
 const API_MAX = 300; // max cached API responses (offline fallback only)
 const SHELL = ["./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png"];
